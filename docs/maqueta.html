@@ -1,0 +1,530 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Mis Gastos</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap">
+<style>
+  /* Layout: celular interactivo al centro; contenido en tarjetas blancas sobre fondo gris, todo alineado a la izquierda. */
+  :root {
+    --bg: #F1F3F6;
+    --surface: #FFFFFF;
+    --ink: #1A1D21;
+    --muted: #5E6670;
+    --line: #E4E7EB;
+    --primary: #1D5FB8;
+    --on-primary: #FFFFFF;
+    --soft: #E8F0FB;
+    --frame: #23272D;
+    --on-c: #FFFFFF;
+    --shadow: rgba(16, 24, 40, .14);
+    --super: #2E8540;
+    --subs: #6A4FC8;
+    --sal: #CC5A14;
+    --otr: #5A6673;
+    --usd: #1F7A5C;
+    --danger: #B3261E;
+    --font: "Roboto", "Segoe UI", system-ui, sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #0F1114; --surface: #1B1E23; --ink: #ECEEF1; --muted: #A3AAB3; --line: #2D3138;
+      --primary: #86B6FF; --on-primary: #0B1A30; --soft: #1E2B3E; --frame: #000000; --on-c: #101215; --shadow: rgba(0, 0, 0, .5);
+      --super: #74CF86; --subs: #B3A3FF; --sal: #FFA36B; --otr: #AEB8C2; --usd: #6FD6AE; --danger: #FF8A80;
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #0F1114; --surface: #1B1E23; --ink: #ECEEF1; --muted: #A3AAB3; --line: #2D3138;
+    --primary: #86B6FF; --on-primary: #0B1A30; --soft: #1E2B3E; --frame: #000000; --on-c: #101215; --shadow: rgba(0, 0, 0, .5);
+    --super: #74CF86; --subs: #B3A3FF; --sal: #FFA36B; --otr: #AEB8C2; --usd: #6FD6AE; --danger: #FF8A80;
+    color-scheme: dark;
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    background: var(--bg); color: var(--ink); font-family: var(--font);
+    padding-block: 24px;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+  }
+  .stage { display: flex; gap: 48px; justify-content: center; align-items: flex-start; flex-wrap: wrap; max-width: 920px; margin: 0 auto; }
+
+  .notes { flex: 1 1 280px; max-width: 360px; min-width: 0; padding-top: 12px; }
+  .notes h1 { font-size: 26px; font-weight: 500; margin: 0 0 12px; }
+  .notes p { font-size: 17px; line-height: 1.55; color: var(--muted); margin: 0 0 14px; }
+  .notes h2 { font-size: 17px; font-weight: 500; margin: 28px 0 10px; }
+  .notes ul { margin: 0; padding-left: 20px; font-size: 17px; line-height: 1.55; color: var(--muted); }
+  .notes li { margin-bottom: 8px; }
+  .jump { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
+  .jump button {
+    font: inherit; font-size: 15px; padding: 9px 14px; border-radius: 999px; cursor: pointer;
+    background: var(--surface); color: var(--ink); border: 1px solid var(--line);
+  }
+
+  .phone {
+    width: 390px; max-width: 100%; height: 800px; flex: 0 0 auto;
+    background: var(--bg); border: 10px solid var(--frame); border-radius: 40px;
+    display: flex; flex-direction: column; overflow: hidden; position: relative;
+  }
+  .screen { flex: 1; overflow-y: auto; padding: 20px 16px 24px; display: flex; flex-direction: column; gap: 16px; }
+
+  .head { padding: 4px 4px 0; }
+  .head .eyebrow { font-size: 17px; color: var(--muted); margin: 0 0 4px; }
+  .head h1 { font-size: 28px; font-weight: 500; line-height: 1.2; margin: 0; }
+  .head .hint { font-size: 18px; color: var(--muted); margin: 6px 0 0; }
+
+  .card { background: var(--surface); border-radius: 22px; padding: 18px; }
+  .card-title { font-size: 18px; font-weight: 500; margin: 0 0 4px; }
+  .total-label { font-size: 18px; color: var(--muted); margin: 0 0 4px; }
+  .total { font-size: 44px; font-weight: 500; font-variant-numeric: tabular-nums; margin: 0; letter-spacing: -.01em; }
+  .usd-total { display: flex; align-items: baseline; gap: 8px; margin: 10px 0 0; padding-top: 12px; border-top: 1px solid var(--line); }
+  .usd-total span:first-child { font-size: 18px; color: var(--muted); }
+  .usd-total span:last-child { font-size: 26px; font-weight: 500; color: var(--usd); font-variant-numeric: tabular-nums; }
+
+  .big {
+    display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%;
+    min-height: 64px; border: 0; border-radius: 999px; cursor: pointer;
+    background: var(--primary); color: var(--on-primary); font: inherit; font-size: 20px; font-weight: 500;
+  }
+  .big[disabled] { opacity: .35; cursor: default; }
+  .big.light { background: var(--soft); color: var(--primary); }
+  .plus { font-size: 30px; line-height: 1; font-weight: 400; margin-top: -3px; }
+  .back {
+    align-self: flex-start; display: inline-flex; align-items: center; gap: 6px;
+    background: none; border: 0; font: inherit; font-size: 18px; color: var(--primary); padding: 6px 4px; cursor: pointer;
+  }
+  .back svg { width: 22px; height: 22px; }
+
+  .moves { list-style: none; margin: 0; padding: 0; }
+  .move + .move { border-top: 1px solid var(--line); }
+  .move > button {
+    display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 14px; align-items: center; width: 100%;
+    background: none; border: 0; font: inherit; color: inherit; text-align: left; padding: 14px 0; cursor: pointer;
+  }
+  .dot { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: var(--c); color: var(--on-c); }
+  .dot svg { width: 24px; height: 24px; }
+  .m-name { font-size: 19px; font-weight: 500; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .m-date { font-size: 16px; color: var(--muted); display: block; margin-top: 2px; }
+  .m-amt { font-size: 19px; font-weight: 500; font-variant-numeric: tabular-nums; text-align: right; }
+  .m-amt.usd { color: var(--usd); }
+  .del { display: flex; gap: 10px; padding: 0 0 14px; }
+  .del button { flex: 1; min-height: 52px; border-radius: 999px; font: inherit; font-size: 17px; cursor: pointer; border: 1px solid var(--line); background: none; color: var(--ink); }
+  .del .danger { border-color: var(--danger); color: var(--danger); font-weight: 500; }
+  .empty-note { font-size: 17px; color: var(--muted); margin: 8px 0; }
+
+  [data-cat="super"] { --c: var(--super); } [data-cat="subs"] { --c: var(--subs); }
+  [data-cat="sal"] { --c: var(--sal); } [data-cat="otr"] { --c: var(--otr); }
+
+  .options { display: flex; flex-direction: column; gap: 10px; }
+  .option {
+    display: grid; grid-template-columns: 52px 1fr 24px; gap: 16px; align-items: center; width: 100%;
+    min-height: 80px; padding: 12px 18px; border-radius: 22px; border: 0; background: var(--surface);
+    font: inherit; font-size: 20px; font-weight: 500; color: var(--ink); text-align: left; cursor: pointer;
+  }
+  .option .dot { width: 52px; height: 52px; }
+  .option .dot svg { width: 28px; height: 28px; }
+  .option small { display: block; font-size: 16px; font-weight: 400; color: var(--muted); margin-top: 2px; }
+  .option .chev { width: 24px; height: 24px; color: var(--muted); }
+
+  .field-label { font-size: 18px; font-weight: 500; margin: 0 0 10px; display: block; }
+  .field {
+    width: 100%; min-height: 60px; border-radius: 16px; border: 2px solid var(--line); background: var(--bg);
+    font: inherit; font-size: 20px; color: var(--ink); padding: 0 16px;
+  }
+  .field:focus { outline: none; border-color: var(--primary); }
+  .sugs { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+  .sugs p { width: 100%; margin: 0 0 2px; font-size: 16px; color: var(--muted); }
+  .sug { font: inherit; font-size: 17px; padding: 10px 16px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); cursor: pointer; }
+
+  .chosen { display: flex; align-items: center; gap: 14px; }
+  .chosen .dot { width: 48px; height: 48px; }
+  .chosen strong { font-size: 20px; font-weight: 500; display: block; }
+  .chosen span.k { font-size: 16px; color: var(--muted); }
+
+  .seg { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; border-radius: 999px; background: var(--bg); margin: 0 0 14px; }
+  .seg button {
+    min-height: 50px; border: 0; border-radius: 999px; background: none; cursor: pointer;
+    font: inherit; font-size: 18px; color: var(--muted);
+  }
+  .seg button[aria-pressed="true"] { background: var(--surface); color: var(--ink); font-weight: 500; box-shadow: 0 1px 4px var(--shadow); }
+  .amount { font-size: 48px; font-weight: 500; font-variant-numeric: tabular-nums; margin: 4px 0 0; }
+  .amount.empty { color: var(--muted); font-weight: 400; }
+  .amount.usd { color: var(--usd); }
+  .prefill { font-size: 16px; color: var(--muted); margin: 6px 0 0; }
+  .pad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .pad button {
+    min-height: 60px; border-radius: 18px; border: 0; font: inherit; font-size: 26px; font-weight: 400;
+    background: var(--surface); color: var(--ink); cursor: pointer;
+  }
+  .pad .small { font-size: 17px; color: var(--muted); }
+
+  .bars { display: flex; flex-direction: column; gap: 16px; margin-top: 8px; }
+  .bar-top { display: flex; justify-content: space-between; gap: 12px; font-size: 18px; margin-bottom: 8px; }
+  .bar-top span:last-child { font-weight: 500; font-variant-numeric: tabular-nums; }
+  .track { height: 12px; border-radius: 6px; background: var(--line); overflow: hidden; }
+  .fill { height: 100%; background: var(--c); border-radius: 6px; }
+
+  .switch { display: grid; grid-template-columns: 56px 1fr 56px; align-items: center; gap: 8px; }
+  .switch button {
+    width: 56px; height: 56px; border-radius: 50%; border: 0; background: var(--surface); color: var(--primary);
+    display: grid; place-items: center; cursor: pointer;
+  }
+  .switch button svg { width: 26px; height: 26px; }
+  .switch button[disabled] { opacity: .3; cursor: default; }
+  .switch .mname { text-align: center; }
+  .switch .mname strong { display: block; font-size: 26px; font-weight: 500; }
+  .switch .mname span { font-size: 16px; color: var(--muted); }
+  .months { list-style: none; margin: 0; padding: 0; }
+  .months li + li { border-top: 1px solid var(--line); }
+  .months button {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto 20px; gap: 12px; align-items: center; width: 100%;
+    background: none; border: 0; font: inherit; color: inherit; text-align: left; padding: 14px 0; cursor: pointer;
+  }
+  .months .mn { font-size: 19px; font-weight: 500; }
+  .months .mn small { display: block; font-size: 15px; font-weight: 400; color: var(--muted); margin-top: 2px; }
+  .months .mt { text-align: right; font-size: 18px; font-weight: 500; font-variant-numeric: tabular-nums; }
+  .months .mt small { display: block; font-size: 15px; color: var(--usd); margin-top: 2px; }
+  .months .chev { width: 20px; height: 20px; color: var(--muted); }
+  .months button[aria-current="true"] .mn { color: var(--primary); }
+
+  .card p.body { margin: 0 0 14px; font-size: 18px; line-height: 1.45; color: var(--muted); }
+  .card p.body b { color: var(--ink); font-weight: 500; }
+
+  nav { display: grid; grid-template-columns: repeat(3, 1fr); background: var(--surface); border-top: 1px solid var(--line); }
+  nav button {
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 74px;
+    border: 0; background: none; font: inherit; font-size: 15px; color: var(--muted); cursor: pointer;
+  }
+  nav .ico { width: 56px; height: 32px; border-radius: 999px; display: grid; place-items: center; }
+  nav svg { width: 24px; height: 24px; }
+  nav button[aria-current="page"] { color: var(--ink); font-weight: 500; }
+  nav button[aria-current="page"] .ico { background: var(--soft); color: var(--primary); }
+
+  .toast {
+    position: absolute; left: 14px; right: 14px; bottom: 88px; background: var(--ink); color: var(--surface);
+    border-radius: 16px; padding: 12px 12px 12px 18px; display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 18px;
+  }
+  .toast button { background: none; border: 0; font: inherit; font-size: 18px; font-weight: 500; color: inherit; cursor: pointer; padding: 10px 12px; text-decoration: underline; }
+  svg { fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+  button:focus-visible, .field:focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; }
+  @media (max-width: 460px) {
+    .phone { border-width: 0; border-radius: 0; height: 780px; }
+    body { padding-block: 0; }
+    .stage { gap: 0; }
+    .notes { order: 2; padding: 24px 0; }
+  }
+  @media (prefers-reduced-motion: no-preference) { .toast { animation: up .2s ease-out; } @keyframes up { from { transform: translateY(10px); opacity: 0; } } }
+</style>
+</head>
+<body>
+
+<div class="stage">
+  <div class="phone" id="phone" aria-label="Maqueta de la app en un celular">
+    <div class="screen" id="screen"></div>
+    <nav id="nav"></nav>
+  </div>
+
+  <aside class="notes">
+    <h1>Mis Gastos</h1>
+    <p>Maqueta para probar tocando, como lo haría tu mamá. Los gastos son de ejemplo y no se guarda nada.</p>
+    <p>Probá ir a <b>Mes</b> y tocar la flecha de la izquierda para ver octubre y septiembre.</p>
+    <div class="jump" id="jump"></div>
+    <h2>Qué cambió en esta versión</h2>
+    <ul>
+      <li>En <b>Mes</b>, flechas grandes para ir a meses anteriores y volver.</li>
+      <li>Abajo de todo, la lista <b>Todos los meses</b> con el total de cada uno, para comparar. Tocando un mes se abre.</li>
+      <li>Al volver a Mes desde el menú, siempre arranca en el mes actual.</li>
+      <li>Sigue: pesos o dólares al poner el monto, y Suscripciones pide escribir cuál es.</li>
+    </ul>
+  </aside>
+</div>
+
+<script>
+  const CATS = {
+    super: { name: 'Supermercado', icon: '<svg viewBox="0 0 24 24"><path d="M3 4h2.2l2.3 10.2a1 1 0 0 0 1 .8h8.3a1 1 0 0 0 1-.8L19.2 8H6.3"/><circle cx="9.5" cy="19" r="1.3"/><circle cx="16.5" cy="19" r="1.3"/></svg>' },
+    subs:  { name: 'Suscripciones', kind: 'Suscripción', hint: 'Escribís cuál es',
+             ask: { q: '¿Qué suscripción es?', hint: 'Escribí el nombre del servicio', label: 'Por ejemplo: Netflix, Google, Spotify', defaults: ['Netflix', 'Google', 'Spotify', 'YouTube'] },
+             icon: '<svg viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="12" rx="2"/><path d="M10 8.2v4.6l4-2.3z"/><path d="M8 20h8"/></svg>' },
+    sal:   { name: 'Salidas', icon: '<svg viewBox="0 0 24 24"><path d="M6.5 4h11l-1.1 6.2a4.4 4.4 0 0 1-8.8 0z"/><path d="M12 14.6V20M8.5 20h7"/></svg>' },
+    otr:   { name: 'Otros', kind: 'Otros', hint: 'Escribís qué fue',
+             ask: { q: '¿Qué fue?', hint: 'Escribilo para acordarte después', label: 'Por ejemplo: farmacia, regalo, arreglo', defaults: [] },
+             icon: '<svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>' }
+  };
+  const ICONS = {
+    home: '<svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v8.5a.5.5 0 0 1-.5.5H15v-5.5H9V20H4.5a.5.5 0 0 1-.5-.5z"/></svg>',
+    month: '<svg viewBox="0 0 24 24"><rect x="4" y="5.5" width="16" height="14.5" rx="2"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/></svg>',
+    backup: '<svg viewBox="0 0 24 24"><path d="M12 4v10M7.5 10l4.5 4.5 4.5-4.5M5 19h14"/></svg>',
+    back: '<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>',
+    chev: '<svg class="chev" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg>'
+  };
+  const TODAY = 17;
+  let nextId = 100;
+  const fresh = { step: 'cat', cat: null, note: '', amount: '', cur: 'ARS', prefilled: false };
+  const state = {
+    screen: 'home', ...fresh, open: null, confirm: null, toast: false,
+    moves: [
+      { id: 1, cat: 'super', day: 17, amt: 12300, cur: 'ARS' },
+      { id: 2, cat: 'subs', note: 'Netflix', day: 15, amt: 8900, cur: 'ARS' },
+      { id: 10, cat: 'subs', note: 'Google One', day: 14, amt: 1.99, cur: 'USD' },
+      { id: 3, cat: 'sal', day: 14, amt: 18500, cur: 'ARS' },
+      { id: 4, cat: 'super', day: 12, amt: 24800, cur: 'ARS' },
+      { id: 8, cat: 'otr', note: 'Regalo de cumpleaños', day: 10, amt: 15000, cur: 'ARS' },
+      { id: 5, cat: 'sal', day: 8, amt: 9600, cur: 'ARS' },
+      { id: 11, cat: 'otr', note: 'Compra por internet', day: 7, amt: 25, cur: 'USD' },
+      { id: 9, cat: 'otr', note: 'Peluquería', day: 6, amt: 11000, cur: 'ARS' },
+      { id: 6, cat: 'subs', note: 'Spotify', day: 5, amt: 4300, cur: 'ARS' },
+      { id: 7, cat: 'super', day: 3, amt: 31200, cur: 'ARS' }
+    ]
+  };
+  // Mes actual: noviembre 2026 (índice 10). Se agregan meses anteriores de ejemplo.
+  const NOW = 10;
+  state.viewMon = NOW;
+  state.moves.forEach(m => m.mon = NOW);
+  [
+    [9, 'super', 28, 27400], [9, 'subs', 15, 8900, 'Netflix'], [9, 'subs', 14, 1.99, 'Google One', 'USD'],
+    [9, 'sal', 21, 22000], [9, 'super', 18, 19800], [9, 'otr', 12, 9500, 'Farmacia'], [9, 'super', 6, 35100],
+    [9, 'subs', 5, 4300, 'Spotify'], [9, 'sal', 3, 12500],
+    [8, 'super', 27, 25600], [8, 'subs', 15, 7900, 'Netflix'], [8, 'subs', 14, 1.99, 'Google One', 'USD'],
+    [8, 'sal', 20, 16000], [8, 'otr', 16, 30000, 'Arreglo del lavarropas'], [8, 'super', 9, 29900], [8, 'subs', 5, 4300, 'Spotify']
+  ].forEach(([mon, cat, day, amt, note, cur]) => state.moves.push({ id: nextId++, mon, cat, day, amt, note, cur: cur || 'ARS' }));
+  let toastTimer = null;
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+  const money = (n, cur) => cur === 'USD'
+    ? 'US$ ' + n.toLocaleString('es-AR', { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 })
+    : '$ ' + Math.round(n).toLocaleString('es-AR');
+  const totalOf = (cur, mon = NOW) => state.moves.filter(m => m.mon === mon && m.cur === cur).reduce((s, m) => s + m.amt, 0);
+  const dayLabel = (d, mon = NOW) => mon === NOW && d === TODAY ? 'Hoy' : mon === NOW && d === TODAY - 1 ? 'Ayer'
+    : new Date(2026, mon, d).toLocaleDateString('es-AR', { day: 'numeric', month: 'short' }).replace('.', '');
+  const monName = mon => { const s = new Date(2026, mon, 1).toLocaleDateString('es-AR', { month: 'long' }); return s[0].toUpperCase() + s.slice(1); };
+  const monthsWithData = () => [...new Set([NOW, ...state.moves.map(m => m.mon)])].sort((a, b) => b - a);
+  const sorted = (mon = NOW) => state.moves.filter(m => m.mon === mon).sort((a, b) => b.day - a.day || b.id - a.id);
+  const title = m => CATS[m.cat].ask ? esc(m.note) : CATS[m.cat].name;
+  const subtitle = m => CATS[m.cat].ask ? `${CATS[m.cat].kind} · ${dayLabel(m.day, m.mon)}` : dayLabel(m.day, m.mon);
+
+  // Monto que se está escribiendo: texto con coma decimal opcional (solo dólares).
+  const entryValue = () => Number(state.amount.replace(',', '.')) || 0;
+  function entryText() {
+    if (!state.amount) return state.cur === 'USD' ? 'US$ 0' : '$ 0';
+    const [int, dec] = state.amount.split(',');
+    const intTxt = Number(int || 0).toLocaleString('es-AR');
+    return (state.cur === 'USD' ? 'US$ ' : '$ ') + intTxt + (dec !== undefined ? ',' + dec : '');
+  }
+  const toEntry = (n, cur) => cur === 'USD' && n % 1 ? n.toFixed(2).replace('.', ',') : String(Math.round(n));
+
+  function movesList(list) {
+    if (!list.length) return '<p class="empty-note">Todavía no anotaste gastos este mes.</p>';
+    return '<ul class="moves">' + list.map(m => {
+      const open = state.open === m.id;
+      let extra = '';
+      if (open) extra = state.confirm === m.id
+        ? `<div class="del"><button data-act="cancel-del">No, dejarlo</button><button class="danger" data-act="do-del" data-id="${m.id}">Sí, borrar</button></div>`
+        : `<div class="del"><button class="danger" data-act="ask-del" data-id="${m.id}">Borrar este gasto</button></div>`;
+      return `<li class="move" data-cat="${m.cat}"><button data-act="open" data-id="${m.id}" aria-expanded="${open}">
+        <span class="dot">${CATS[m.cat].icon}</span>
+        <span style="min-width:0"><span class="m-name">${title(m)}</span><span class="m-date">${subtitle(m)}</span></span>
+        <span class="m-amt ${m.cur === 'USD' ? 'usd' : ''}">${money(m.amt, m.cur)}</span></button>${extra}</li>`;
+    }).join('') + '</ul>';
+  }
+
+  function totalCard(label, mon = NOW) {
+    const usd = totalOf('USD', mon);
+    return `<div class="card"><p class="total-label">${label}</p><p class="total">${money(totalOf('ARS', mon), 'ARS')}</p>
+      ${usd ? `<p class="usd-total"><span>En dólares</span><span>${money(usd, 'USD')}</span></p>` : ''}</div>`;
+  }
+
+  const back = (act, label) => `<button class="back" data-act="${act}">${ICONS.back}${label}</button>`;
+
+  function home() {
+    return `<div class="head"><p class="eyebrow">Noviembre</p><h1>Hola</h1></div>
+      ${totalCard('Gastaste este mes')}
+      <button class="big" data-act="add"><span class="plus" aria-hidden="true">+</span>Anotar un gasto</button>
+      <div class="card"><p class="card-title">Últimos gastos</p>${movesList(sorted().slice(0, 4))}</div>
+      <button class="big light" data-go="month">Ver todo el mes</button>`;
+  }
+
+  function stepCat() {
+    return `${back('home', 'Volver')}
+      <div class="head"><h1>¿En qué gastaste?</h1><p class="hint">Tocá una opción</p></div>
+      <div class="options">${Object.entries(CATS).map(([k, c]) =>
+        `<button class="option" data-cat="${k}" data-act="pick" data-key="${k}"><span class="dot">${c.icon}</span>
+          <span>${c.name}${c.hint ? `<small>${c.hint}</small>` : ''}</span>${ICONS.chev}</button>`).join('')}</div>`;
+  }
+
+  function stepNote() {
+    const a = CATS[state.cat].ask;
+    const used = state.moves.filter(m => m.cat === state.cat).map(m => m.note);
+    const sugs = [...new Set([...used, ...a.defaults])].slice(0, 6);
+    return `${back('to-cat', 'Cambiar')}
+      <div class="head"><h1>${a.q}</h1><p class="hint">${a.hint}</p></div>
+      <div class="card">
+        <label class="field-label" for="note">${a.label}</label>
+        <input class="field" id="note" type="text" maxlength="40" autocomplete="off" value="${esc(state.note)}" placeholder="Escribí acá">
+        ${sugs.length ? `<div class="sugs"><p>${used.length ? 'O tocá una de estas:' : 'Ideas:'}</p>${sugs.map(u => `<button class="sug" data-act="sug" data-v="${esc(u)}">${esc(u)}</button>`).join('')}</div>` : ''}
+      </div>
+      <button class="big" id="next" data-act="to-amount" ${state.note.trim() ? '' : 'disabled'}>Siguiente</button>`;
+  }
+
+  function stepAmount() {
+    const c = CATS[state.cat];
+    const name = c.ask ? esc(state.note) : c.name;
+    const kind = c.ask ? c.kind : 'Hoy';
+    const usd = state.cur === 'USD';
+    return `${back(c.ask ? 'to-note' : 'to-cat', 'Cambiar')}
+      <div class="card">
+        <div class="chosen" data-cat="${state.cat}"><span class="dot">${c.icon}</span><span><strong>${name}</strong><span class="k">${kind}</span></span></div>
+      </div>
+      <div class="card"><p class="total-label">¿Cuánto gastaste?</p>
+        <div class="seg" role="group" aria-label="Moneda">
+          <button data-act="cur" data-v="ARS" aria-pressed="${!usd}">Pesos</button>
+          <button data-act="cur" data-v="USD" aria-pressed="${usd}">Dólares</button>
+        </div>
+        <p class="amount ${state.amount ? '' : 'empty'} ${usd && state.amount ? 'usd' : ''}" aria-live="polite">${entryText()}</p>
+        ${state.prefilled ? '<p class="prefill">Igual que la última vez. Si cambió, borralo y escribí el nuevo.</p>' : ''}
+      </div>
+      <div class="pad">
+        ${[1,2,3,4,5,6,7,8,9].map(n => `<button data-act="key" data-k="${n}">${n}</button>`).join('')}
+        <button class="small" data-act="key" data-k="back">Borrar</button>
+        <button data-act="key" data-k="0">0</button>
+        ${usd ? '<button data-act="key" data-k="," aria-label="coma para centavos">,</button>' : '<button class="small" data-act="key" data-k="000">000</button>'}
+      </div>
+      <button class="big" data-act="save" ${entryValue() > 0 ? '' : 'disabled'}>Guardar</button>`;
+  }
+
+  function barsFor(cur, mon) {
+    const sums = {};
+    state.moves.filter(m => m.mon === mon && m.cur === cur).forEach(m => sums[m.cat] = (sums[m.cat] || 0) + m.amt);
+    const max = Math.max(...Object.values(sums), 0.01);
+    return Object.keys(CATS).filter(k => sums[k]).sort((a, b) => sums[b] - sums[a]).map(k =>
+      `<div data-cat="${k}"><div class="bar-top"><span>${CATS[k].name}</span><span>${money(sums[k], cur)}</span></div>
+       <div class="track"><div class="fill" style="width:${Math.round(sums[k] / max * 100)}%"></div></div></div>`).join('');
+  }
+
+  function month() {
+    const mon = state.viewMon;
+    const all = monthsWithData();
+    const older = all.includes(mon - 1) ? mon - 1 : null;
+    const newer = mon < NOW ? mon + 1 : null;
+    const hasArs = totalOf('ARS', mon) > 0;
+    const monthsList = all.map(k => {
+      const usd = totalOf('USD', k);
+      return `<li><button data-act="mon" data-v="${k}" ${k === mon ? 'aria-current="true"' : ''}>
+        <span class="mn">${monName(k)}<small>${k === NOW ? 'Este mes' : '2026'}</small></span>
+        <span class="mt">${money(totalOf('ARS', k), 'ARS')}${usd ? `<small>${money(usd, 'USD')}</small>` : ''}</span>${ICONS.chev}</button></li>`;
+    }).join('');
+    return `<div class="switch">
+        <button data-act="mon" data-v="${older}" ${older === null ? 'disabled' : ''} aria-label="Mes anterior">${ICONS.back}</button>
+        <div class="mname"><strong>${monName(mon)}</strong><span>${mon === NOW ? 'Este mes' : '2026'}</span></div>
+        <button data-act="mon" data-v="${newer}" ${newer === null ? 'disabled' : ''} aria-label="Mes siguiente">${ICONS.chev}</button>
+      </div>
+      ${totalCard(mon === NOW ? 'Gastaste este mes' : 'Gastaste en ' + monName(mon).toLowerCase(), mon)}
+      ${hasArs ? `<div class="card"><p class="card-title">En qué se fue, en pesos</p><div class="bars">${barsFor('ARS', mon)}</div></div>` : ''}
+      ${totalOf('USD', mon) ? `<div class="card"><p class="card-title">En qué se fue, en dólares</p><div class="bars">${barsFor('USD', mon)}</div></div>` : ''}
+      <div class="card"><p class="card-title">Todos los gastos de ${monName(mon).toLowerCase()}</p>${movesList(sorted(mon))}</div>
+      <div class="card"><p class="card-title">Todos los meses</p><ul class="months">${monthsList}</ul></div>`;
+  }
+
+  function backup() {
+    return `<div class="head"><h1>Copia de seguridad</h1><p class="hint">Para no perder tus gastos si cambiás o se rompe el celular.</p></div>
+      <div class="card"><p class="body"><b>Última copia:</b> hace 12 días</p><button class="big" data-act="noop">Guardar una copia</button></div>
+      <div class="card"><p class="body">Si ya tenés una copia guardada, la podés recuperar acá.</p><button class="big light" data-act="noop">Recuperar una copia</button></div>
+      <p class="hint" style="font-size:16px;color:var(--muted);margin:0 4px;line-height:1.5">La copia se manda por WhatsApp o se guarda en Google Drive. La app te avisa una vez al mes.</p>`;
+  }
+
+  function render() {
+    const s = state.screen;
+    $('screen').innerHTML = s === 'home' ? home()
+      : s === 'add' ? (state.step === 'cat' ? stepCat() : state.step === 'note' ? stepNote() : stepAmount())
+      : s === 'month' ? month() : backup();
+    const cur = s === 'add' ? 'home' : s;
+    $('nav').innerHTML = [['home', 'Inicio'], ['month', 'Mes'], ['backup', 'Copia']].map(([k, t]) =>
+      `<button data-go="${k}" ${cur === k ? 'aria-current="page"' : ''}><span class="ico">${ICONS[k]}</span><span>${t}</span></button>`).join('');
+    const old = document.querySelector('.toast'); if (old) old.remove();
+    if (state.toast) {
+      const t = document.createElement('div'); t.className = 'toast'; t.setAttribute('role', 'status');
+      t.innerHTML = '<span>Gasto guardado</span><button data-act="undo">Deshacer</button>';
+      $('phone').appendChild(t);
+    }
+    const note = $('note');
+    if (note) {
+      note.addEventListener('input', () => { state.note = note.value; $('next').disabled = !note.value.trim(); });
+      note.addEventListener('keydown', e => { if (e.key === 'Enter' && note.value.trim()) toAmount(note.value.trim()); });
+    }
+  }
+
+  // Al pasar al monto: si ya cargó ese mismo nombre antes, completa moneda y monto de la última vez.
+  function toAmount(note) {
+    state.note = note; state.step = 'amount'; state.amount = ''; state.cur = 'ARS'; state.prefilled = false;
+    const last = [...state.moves].sort((a, b) => b.mon - a.mon || b.day - a.day || b.id - a.id).find(m => m.cat === state.cat && m.note && m.note.toLowerCase() === note.toLowerCase());
+    if (last) { state.cur = last.cur; state.amount = toEntry(last.amt, last.cur); state.prefilled = true; }
+  }
+
+  function go(screen) {
+    Object.assign(state, { screen, ...fresh, open: null, confirm: null, viewMon: NOW });
+    render(); $('screen').scrollTop = 0;
+  }
+
+  document.addEventListener('click', e => {
+    const el = e.target.closest('[data-go],[data-act]'); if (!el || el.disabled) return;
+    if (el.dataset.go) { go(el.dataset.go); return; }
+    const id = Number(el.dataset.id);
+    switch (el.dataset.act) {
+      case 'home': go('home'); return;
+      case 'add': Object.assign(state, { screen: 'add', ...fresh }); break;
+      case 'pick':
+        Object.assign(state, { ...fresh, cat: el.dataset.key });
+        state.step = CATS[state.cat].ask ? 'note' : 'amount';
+        break;
+      case 'mon':
+        state.viewMon = Number(el.dataset.v); state.open = null; state.confirm = null;
+        render(); $('screen').scrollTop = 0; return;
+      case 'to-cat': state.step = 'cat'; break;
+      case 'to-note': state.step = 'note'; break;
+      case 'sug': toAmount(el.dataset.v); break;
+      case 'to-amount': toAmount(state.note.trim()); break;
+      case 'cur':
+        state.cur = el.dataset.v; state.prefilled = false;
+        if (state.cur === 'ARS') state.amount = state.amount.split(',')[0];
+        break;
+      case 'key': {
+        const k = el.dataset.k; let a = state.amount;
+        state.prefilled = false;
+        if (k === 'back') a = a.slice(0, -1);
+        else if (k === ',') { if (!a.includes(',')) a = (a || '0') + ','; }
+        else {
+          const dec = a.split(',')[1];
+          if (dec !== undefined && dec.length + k.length > 2) break;
+          if (a.replace(',', '').length + k.length <= 8) a = (a + k).replace(/^0+(?=\d)/, '');
+        }
+        state.amount = a;
+        break;
+      }
+      case 'save': {
+        const c = CATS[state.cat];
+        const m = { id: nextId++, mon: NOW, cat: state.cat, day: TODAY, amt: entryValue(), cur: state.cur };
+        if (c.ask) m.note = state.note.trim();
+        state.moves.push(m); state.lastId = m.id; state.toast = true;
+        clearTimeout(toastTimer); toastTimer = setTimeout(() => { state.toast = false; render(); }, 6000);
+        Object.assign(state, { screen: 'home', ...fresh });
+        break;
+      }
+      case 'undo': state.moves = state.moves.filter(m => m.id !== state.lastId); state.toast = false; break;
+      case 'open': state.open = state.open === id ? null : id; state.confirm = null; break;
+      case 'ask-del': state.confirm = id; break;
+      case 'cancel-del': state.confirm = null; state.open = null; break;
+      case 'do-del': state.moves = state.moves.filter(m => m.id !== id); state.open = null; state.confirm = null; break;
+      default: return;
+    }
+    render();
+  });
+
+  $('jump').innerHTML = [['home', 'Inicio'], ['add', 'Anotar'], ['month', 'Mes'], ['backup', 'Copia']].map(([k, t]) =>
+    `<button data-jump="${k}">${t}</button>`).join('');
+  $('jump').addEventListener('click', e => { const k = e.target.dataset.jump; if (k) go(k); });
+  render();
+</script>
+</body>
+</html>
