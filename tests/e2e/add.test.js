@@ -25,6 +25,7 @@ test('Supermercado 5000 saves for today, shows toast, Deshacer removes it', asyn
     assert.equal(await app.page.textContent('.total'), '$ 5.000');
     assert.equal(await app.page.textContent('.m-date'), 'Hoy');
     assert.match(await app.page.textContent('#toast'), /Gasto guardado/);
+    await app.page.waitForTimeout(800);   // Deshacer ignores taps in its first 700 ms
     const e = await newest(app.page);
     assert.deepEqual({ date: e.date, cat: e.cat, amount: e.amount, cur: e.cur }, { date: '2026-11-17', cat: 'super', amount: 5000, cur: 'ARS' });
     await app.page.click('#toast button:text("Deshacer")');
@@ -132,6 +133,71 @@ test('double-tapping Guardar saves exactly one expense (Review Focus 2)', async 
   } finally { await app.close(); }
 });
 
+test('two quick taps on the right side of Guardar do not hit Deshacer (final review #1)', async () => {
+  const app = await open();
+  try {
+    await app.page.click('text=Anotar un gasto');
+    await app.page.click('[data-key="super"]');
+    await keys(app.page, '5');
+    const box = await app.page.locator('[data-act="save"]').boundingBox();
+    const x = box.x + box.width - 30;
+    const y = box.y + box.height / 2;
+    await app.page.mouse.click(x, y);
+    await app.page.waitForTimeout(120);
+    await app.page.mouse.click(x, y);
+    await app.page.waitForTimeout(100);
+    assert.equal((await readState(app.page)).expenses.length, 1);
+  } finally { await app.close(); }
+});
+
+test('an Anotar screen left open across midnight saves for the new day (final review #4)', async () => {
+  const app = await openApp(server.url, { seed: seed(), clockAt: new Date(2026, 10, 30, 23, 50) });
+  try {
+    await app.page.click('text=Anotar un gasto');
+    await app.page.click('[data-key="super"]');
+    await keys(app.page, '8');
+    await app.page.clock.fastForward('20:00');
+    await app.page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    await app.page.waitForFunction(() => document.querySelector('.date-row')?.textContent.includes('Fecha: Hoy'));
+    assert.equal(await app.page.textContent('.amount'), '$ 8');
+    await app.page.click('[data-act="save"]');
+    assert.equal((await newest(app.page)).date, '2026-12-01');
+    assert.match(await app.page.textContent('#toast'), /^Gasto guardado/);
+    assert.doesNotMatch(await app.page.textContent('#toast'), /noviembre/);
+  } finally { await app.close(); }
+});
+
+test('a date she picked herself is kept across midnight', async () => {
+  const app = await openApp(server.url, { seed: seed(), clockAt: new Date(2026, 10, 30, 23, 50) });
+  try {
+    await app.page.click('text=Anotar un gasto');
+    await app.page.click('[data-key="super"]');
+    await keys(app.page, '8');
+    await app.page.click('[data-act="date"]');
+    await app.page.click('[data-pick="yesterday"]');
+    await app.page.clock.fastForward('20:00');
+    await app.page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    await app.page.click('[data-act="save"]');
+    assert.equal((await newest(app.page)).date, '2026-11-29');
+  } finally { await app.close(); }
+});
+
+test('keypad and Guardar are all visible without scrolling on an S24-sized screen', async () => {
+  const app = await open([{ id: 'g1', date: '2026-10-14', createdAt: '2026-10-14T12:00:00.000Z', cat: 'subs', amount: 199, cur: 'USD', note: 'Google One' }]);
+  try {
+    await app.page.setViewportSize({ width: 360, height: 740 });   // Galaxy S24 installed app, roughly
+    await app.page.click('text=Anotar un gasto');
+    await app.page.click('[data-key="subs"]');
+    await app.page.click('.sug:text("Google One")');      // longest variant: note, prefill text, comma key
+    const visible = await app.page.evaluate(() => [...document.querySelectorAll('[data-k], [data-act="save"]')].map((b) => {
+      const r = b.getBoundingClientRect();
+      const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+      return b.contains(hit) ? 'ok' : b.dataset.k || 'save';
+    }).filter((x) => x !== 'ok'));
+    assert.deepEqual(visible, []);
+  } finally { await app.close(); }
+});
+
 test('back buttons keep earlier choices', async () => {
   const app = await open();
   try {
@@ -140,7 +206,7 @@ test('back buttons keep earlier choices', async () => {
     await app.page.fill('#note', 'Regalo');
     await app.page.click('#next');
     await keys(app.page, '4');
-    await app.page.click('.back');
+    await app.page.click('[data-act="back"]');
     assert.equal(await app.page.inputValue('#note'), 'Regalo');
     await app.page.click('.back');
     assert.match(await app.page.textContent('#main'), /¿En qué gastaste\?/);
@@ -160,5 +226,6 @@ test('storage full shows a visible banner and keeps the expense on screen (Revie
     assert.equal(await app.page.isVisible('#banner'), true);
     assert.equal(await app.page.textContent('#banner'), 'No se pudo guardar. Hacé una copia desde Copia.');
     assert.equal(await app.page.textContent('.total'), '$ 5');
+    assert.doesNotMatch((await app.page.textContent('#toast')) || '', /Gasto guardado/);   // final review #2
   } finally { await app.close(); }
 });

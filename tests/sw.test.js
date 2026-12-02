@@ -17,3 +17,10 @@ test('sw.js precache list covers every app file', () => {
     assert.ok(fs.existsSync(path.join(ROOT, f)), `${f} listed in sw.js but does not exist`);
   }
 });
+
+test('the service worker bypasses the HTTP cache when installing and reloads once on update (final review #6)', () => {
+  const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
+  assert.match(sw, /cache: 'reload'/);
+  const app = fs.readFileSync(path.join(ROOT, 'src/app.js'), 'utf8');
+  assert.match(app, /controllerchange/);
+});

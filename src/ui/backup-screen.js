@@ -4,7 +4,7 @@ import { parseBackup, BackupError, exportBackup, backupFileName } from '../backu
 export function restoreControls(getCurrentCount, onRestore, { label = 'Recuperar una copia', light = true } = {}) {
   const box = document.createElement('div');
   box.innerHTML = `
-    <label class="big file-btn ${light ? 'light' : ''}"><span></span><input class="restore-file" type="file" accept=".json,application/json"></label>
+    <label class="big file-btn ${light ? 'light' : ''}"><span></span><input class="restore-file" type="file"></label>
     <p class="restore-error error-text"></p>
     <div class="confirm" hidden>
       <p class="confirm-text"></p>
@@ -29,8 +29,10 @@ export function restoreControls(getCurrentCount, onRestore, { label = 'Recuperar
       return;
     }
     const plural = (n) => `${n} ${n === 1 ? 'gasto' : 'gastos'}`;
-    box.querySelector('.confirm-text').textContent =
-      `Ahora tenés ${plural(getCurrentCount())}. La copia tiene ${plural(pending.expenses.length)}. Si seguís, se reemplazan los de ahora por los de la copia.`;
+    const current = getCurrentCount();
+    box.querySelector('.confirm-text').textContent = current === null
+      ? `No pude leer los gastos guardados. La copia tiene ${plural(pending.expenses.length)}. Si seguís, se reemplazan por los de la copia.`
+      : `Ahora tenés ${plural(current)}. La copia tiene ${plural(pending.expenses.length)}. Si seguís, se reemplazan los de ahora por los de la copia.`;
     confirm.hidden = false;
   });
   box.querySelector('.confirm-no').addEventListener('click', () => { pending = null; confirm.hidden = true; });
@@ -46,7 +48,8 @@ export function restoreControls(getCurrentCount, onRestore, { label = 'Recuperar
 
 async function exportFile(state, today) {
   const name = backupFileName(today);
-  const f = new File([exportBackup(state)], name, { type: 'application/json' });
+  // text/plain: Chrome on Android only shares an allowlist of file types, and JSON is not on it.
+  const f = new File([exportBackup(state)], name, { type: 'text/plain' });
   if (navigator.canShare?.({ files: [f] })) {
     await navigator.share({ files: [f], title: 'Copia de Mis Gastos' }); // Android: WhatsApp, Drive…
     return;

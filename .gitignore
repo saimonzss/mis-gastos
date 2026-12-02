@@ -3,5 +3,5 @@ node_modules/
 *.xlsx
 *.xls
 *.csv
-mis-gastos-copia*.json
+mis-gastos-copia*
 import/

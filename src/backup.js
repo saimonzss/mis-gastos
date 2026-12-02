@@ -10,7 +10,7 @@ export class BackupError extends Error {
 export const exportBackup = (state, now = new Date()) =>
   JSON.stringify({ app: 'mis-gastos', version: 1, exportedAt: now.toISOString(), state });
 
-export const backupFileName = (today) => `mis-gastos-copia-${today}.json`;
+export const backupFileName = (today) => `mis-gastos-copia-${today}.txt`;
 
 export function parseBackup(text) {
   if (typeof text !== 'string' || text.trim() === '') throw new BackupError('El archivo está vacío');

@@ -1,0 +1,14 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "overused-font",
+        "value": "roboto",
+        "createdAt": "2026-12-02T20:09:56.654Z",
+        "reason": "user approved: the user rejected the first typeface as confusing; the approved mockup v2+ and the approved spec (docs/superpowers/specs/2026-12-02-mis-gastos-design.md) choose Roboto because it is Android's own face, familiar to the older user"
+      }
+    ]
+  }
+}

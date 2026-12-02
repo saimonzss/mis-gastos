@@ -20,7 +20,7 @@ test('Guardar una copia downloads the backup and records the date', async () => 
     await app.page.click('#tabs [data-go="backup"]');
     assert.match(await app.page.textContent('.last-backup'), /Última copia: nunca/);
     const [download] = await Promise.all([app.page.waitForEvent('download'), app.page.click('text=Guardar una copia')]);
-    assert.equal(download.suggestedFilename(), 'mis-gastos-copia-2026-11-17.json');
+    assert.equal(download.suggestedFilename(), 'mis-gastos-copia-2026-11-17.txt');
     const data = JSON.parse(fs.readFileSync(await download.path(), 'utf8'));
     assert.equal(data.app, 'mis-gastos');
     assert.equal(data.state.expenses.length, 2);
@@ -82,5 +82,27 @@ test('Hacer copia in the reminder opens Copia', async () => {
     await app.page.click('.reminder >> text=Hacer copia');
     assert.match(await app.page.textContent('#main'), /Copia de seguridad/);
     assert.equal(await app.page.getAttribute('#tabs [data-go="backup"]', 'aria-current'), 'page');
+  } finally { await app.close(); }
+});
+
+test('restoring from the error screen keeps the damaged data aside and says it could not read it (final review #3)', async () => {
+  const app = await open('{roto pero importante');
+  try {
+    await app.page.waitForSelector('#error-screen');
+    await app.page.setInputFiles('.restore-file', file({ app: 'mis-gastos', version: 1, exportedAt: '2026-11-01T00:00:00Z', state: seed([e('2026-10-01', 100)]) }));
+    assert.equal(await app.page.textContent('.confirm-text'),
+      'No pude leer los gastos guardados. La copia tiene 1 gasto. Si seguís, se reemplazan por los de la copia.');
+    await app.page.click('.confirm-yes');
+    const kept = await app.page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('misgastos.state.damaged-')).map((k) => localStorage.getItem(k)));
+    assert.deepEqual(kept, ['{roto pero importante']);
+    assert.equal((await readState(app.page)).expenses.length, 1);
+  } finally { await app.close(); }
+});
+
+test('the restore picker accepts any file (WhatsApp/Drive files may lose their type)', async () => {
+  const app = await open(seed([]));
+  try {
+    await app.page.click('#tabs [data-go="backup"]');
+    assert.equal(await app.page.getAttribute('.restore-file', 'accept'), null);
   } finally { await app.close(); }
 });

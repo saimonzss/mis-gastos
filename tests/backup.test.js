@@ -22,7 +22,7 @@ test('export then parse round-trips the state', () => {
 });
 
 test('backupFileName', () => {
-  assert.equal(backupFileName('2026-11-17'), 'mis-gastos-copia-2026-11-17.json');
+  assert.equal(backupFileName('2026-11-17'), 'mis-gastos-copia-2026-11-17.txt');
 });
 
 test('parseBackup rejects bad files with clear messages', () => {

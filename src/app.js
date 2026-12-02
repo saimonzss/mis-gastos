@@ -1,4 +1,4 @@
-import { loadState, saveState, StorageError, requestPersistence } from './storage.js';
+import { loadState, saveState, StorageError, requestPersistence, stashDamaged } from './storage.js';
 import { isBackupDue } from './backup.js';
 import { todayISO, monthOf } from './dates.js';
 import { ICONS } from './ui/icons.js';
@@ -45,6 +45,7 @@ function render() {
   });
   renderedDay = ctx.today();
   main.innerHTML = '';
+  main.dataset.screen = active;
   screens[active].render(main, ctx, params);
   if (active === 'home' && !reminderDismissed && isBackupDue(state, new Date())) {
     main.insertBefore(reminderCard(), main.children[1] || null);
@@ -54,15 +55,19 @@ function render() {
 const ctx = {
   getState: () => state,
   // fn receives a copy of the state and returns the new state.
+  // Returns true when the change was saved to the phone.
   update(fn, { rerender = true } = {}) {
     state = fn(structuredClone(state));
+    let ok = true;
     try {
       saveState(state);
       showBanner('');
     } catch (e) {
+      ok = false;
       showBanner('No se pudo guardar. Hacé una copia desde Copia.');
     }
     if (rerender) render();
+    return ok;
   },
   navigate(screen, p = {}) {
     if (!state) return;
@@ -80,8 +85,10 @@ const ctx = {
     toastEl.firstChild.textContent = text;
     if (action) {
       const b = document.createElement('button');
+      const shownAt = Date.now();
       b.textContent = action.label;
-      b.addEventListener('click', () => { hideToast(); action.run(); });
+      // Ignore taps right after it appears: a second tap meant for the button underneath must not undo.
+      b.addEventListener('click', () => { if (Date.now() - shownAt < 700) return; hideToast(); action.run(); });
       toastEl.appendChild(b);
     }
     toastEl.hidden = false;
@@ -104,7 +111,8 @@ function showError(message) {
   box.innerHTML = '<h1>No pude abrir tus gastos</h1><p class="msg"></p><p>No se borró nada. Si tenés una copia guardada, la podés recuperar acá.</p>';
   box.querySelector('.msg').textContent = message;
   main.appendChild(box);
-  box.appendChild(backup.restoreControls(() => 0, (restored) => {
+  box.appendChild(backup.restoreControls(() => null, (restored) => {
+    stashDamaged();
     try {
       saveState(restored);
     } catch (e) {
@@ -119,7 +127,7 @@ function showError(message) {
 
 function onForeground() {
   if (!state || document.visibilityState !== 'visible') return;
-  if (renderedDay !== ctx.today() && active !== 'add') render();
+  if (renderedDay !== ctx.today()) render();
 }
 document.addEventListener('visibilitychange', onForeground);
 window.addEventListener('pageshow', onForeground);
@@ -137,4 +145,12 @@ try {
   showError(e instanceof StorageError ? e.message : 'Error inesperado');
 }
 
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+if ('serviceWorker' in navigator) {
+  // When a new version takes over, reload once so she sees it right away (not on the first install).
+  const hadController = !!navigator.serviceWorker.controller;
+  let reloaded = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (hadController && !reloaded && active !== 'add') { reloaded = true; location.reload(); }
+  });
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}

@@ -36,6 +36,17 @@ export function saveState(state, store = globalThis.localStorage) {
   }
 }
 
+// Keeps unreadable stored data under a side key before it is replaced, so nothing is lost for good.
+export function stashDamaged(store = globalThis.localStorage, now = Date.now()) {
+  try {
+    const raw = store.getItem(KEY);
+    if (raw !== null && raw !== undefined) store.setItem(`${KEY}.damaged-${now}`, raw);
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
 export async function requestPersistence() {
   try {
     return (await globalThis.navigator?.storage?.persist?.()) === true;

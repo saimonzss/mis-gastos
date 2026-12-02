@@ -8,7 +8,7 @@ import { renderDatePicker } from './date-picker.js';
 let draft = null;
 
 function reset(ctx) {
-  draft = { step: 'cat', cat: null, note: '', entry: '', cur: 'ARS', date: ctx.today(), prefilled: false, saving: false, showCalendar: false, calMonth: null };
+  draft = { step: 'cat', cat: null, note: '', entry: '', cur: 'ARS', date: ctx.today(), datePicked: false, prefilled: false, saving: false, showCalendar: false, calMonth: null };
 }
 
 const backBtn = (label) => `<button class="back" data-act="back">${ICONS.back}${label}</button>`;
@@ -74,17 +74,19 @@ function stepAmount(c, ctx, redraw) {
   const cat = catByKey(draft.cat);
   const usd = draft.cur === 'USD';
   const amount = entryToAmount(draft.entry, draft.cur);
-  c.innerHTML = `${backBtn('Cambiar')}
-    <div class="card"><div class="chosen" data-cat="${draft.cat}"><span class="dot">${CAT_ICONS[draft.cat]}</span>
-      <span><strong>${esc(cat.needsNote ? draft.note : cat.name)}</strong>${cat.needsNote ? `<span class="k">${cat.kind}</span>` : ''}</span></div></div>
-    <div class="card"><p class="total-label">¿Cuánto gastaste?</p>
+  c.innerHTML = `
+    <div class="card amount-card">
+      <div class="chosen-row"><div class="chosen" data-cat="${draft.cat}"><span class="dot">${CAT_ICONS[draft.cat]}</span>
+        <span><strong>${esc(cat.needsNote ? draft.note : cat.name)}</strong>${cat.needsNote ? `<span class="k">${cat.kind}</span>` : ''}</span></div>
+        <button class="pill" data-act="back">Cambiar</button></div>
+      <p class="total-label amount-q">¿Cuánto gastaste?</p>
       <div class="seg" role="group" aria-label="Moneda">
         <button data-cur="ARS" aria-pressed="${!usd}">Pesos</button>
         <button data-cur="USD" aria-pressed="${usd}">Dólares</button>
       </div>
       <p class="amount ${draft.entry ? '' : 'empty'} ${usd && draft.entry ? 'usd' : ''}" aria-live="polite">${formatEntry(draft.entry, draft.cur)}</p>
       ${draft.prefilled ? '<p class="prefill">Igual que la última vez. Si cambió, borralo y escribí el nuevo.</p>' : ''}
-      <div class="date-row"><span>Fecha: ${longDateLabel(draft.date, ctx.today())}</span><button data-act="date">Cambiar</button></div>
+      <div class="date-row"><span>Fecha: ${longDateLabel(draft.date, ctx.today())}</span><button class="pill" data-act="date">Cambiar</button></div>
     </div>
     <div class="pad">
       ${['1', '2', '3', '4', '5', '6', '7', '8', '9'].map((k) => `<button data-k="${k}">${k}</button>`).join('')}
@@ -92,7 +94,7 @@ function stepAmount(c, ctx, redraw) {
       <button data-k="0">0</button>
       ${usd ? '<button data-k="," aria-label="Coma para centavos">,</button>' : '<button class="small" data-k="000">000</button>'}
     </div>
-    <button class="big" data-act="save" ${amount > 0 ? '' : 'disabled'}>Guardar</button>`;
+    <div class="save-bar"><button class="big" data-act="save" ${amount > 0 ? '' : 'disabled'}>Guardar</button></div>`;
 
   c.querySelector('[data-act="back"]').addEventListener('click', () => { draft.step = cat.needsNote ? 'note' : 'cat'; redraw(); });
   c.querySelector('.seg').addEventListener('click', (e) => {
@@ -125,13 +127,14 @@ function save(ctx) {
   draft.saving = true;
   const cat = catByKey(draft.cat);
   let saved = null;
-  ctx.update((s) => {
+  const ok = ctx.update((s) => {
     const r = addExpense(s, { date: draft.date, cat: draft.cat, amount, cur: draft.cur, note: cat.needsNote ? draft.note : undefined });
     saved = r.expense;
     return r.state;
   }, { rerender: false });
   const otherMonth = monthOf(saved.date) !== ctx.currentMonth();
   ctx.navigate('home');
+  if (!ok) return; // the red banner already says it could not be saved
   ctx.toast(otherMonth ? `Gasto guardado en ${monthName(saved.date.slice(0, 7))}` : 'Gasto guardado', {
     label: 'Deshacer',
     run: () => ctx.update((s) => removeExpense(s, saved.id)),
@@ -140,13 +143,14 @@ function save(ctx) {
 
 export function render(container, ctx, params) {
   if (!params.keep || !draft) { reset(ctx); params.keep = true; }
+  if (!draft.datePicked && draft.date !== ctx.today()) draft.date = ctx.today(); // crossed midnight with "Hoy"
   const redraw = () => { ctx.rerender(); };
   if (draft.step === 'cat') stepCat(container, ctx, redraw);
   else if (draft.step === 'note') stepNote(container, ctx, redraw);
   else if (draft.step === 'amount') stepAmount(container, ctx, redraw);
   else {
     renderDatePicker(container, { today: ctx.today(), selected: draft.date, showCalendar: draft.showCalendar, calMonth: draft.calMonth }, {
-      onPick: (iso) => { draft.date = iso; draft.step = 'amount'; redraw(); },
+      onPick: (iso) => { draft.date = iso; draft.datePicked = iso !== ctx.today(); draft.step = 'amount'; redraw(); },
       onBack: () => { draft.step = 'amount'; redraw(); },
       onShowCalendar: () => { draft.showCalendar = true; redraw(); },
       onCalMonth: (k) => { draft.calMonth = k; redraw(); },
