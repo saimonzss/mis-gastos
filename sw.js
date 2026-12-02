@@ -20,6 +20,7 @@ const FILES = [
   'src/validate.js',
   'src/ui/add.js',
   'src/ui/backup-screen.js',
+  'src/ui/date-picker.js',
   'src/ui/home.js',
   'src/ui/icons.js',
   'src/ui/list.js',
