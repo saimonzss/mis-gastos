@@ -22,6 +22,7 @@ const FILES = [
   'src/ui/backup-screen.js',
   'src/ui/home.js',
   'src/ui/icons.js',
+  'src/ui/list.js',
   'src/ui/month.js',
 ];
 
