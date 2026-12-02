@@ -1,4 +1,4 @@
-import { parseBackup, BackupError } from '../backup.js';
+import { parseBackup, BackupError, exportBackup, backupFileName } from '../backup.js';
 
 // File picker + validation + in-page confirmation. Calls onRestore(state) only after the user confirms.
 export function restoreControls(getCurrentCount, onRestore, { label = 'Recuperar una copia', light = true } = {}) {
@@ -44,7 +44,60 @@ export function restoreControls(getCurrentCount, onRestore, { label = 'Recuperar
   return box;
 }
 
-// Placeholder screen until Task 8.
-export function render(container) {
-  container.innerHTML = '<div class="head"><h1>Copia de seguridad</h1></div>';
+async function exportFile(state, today) {
+  const name = backupFileName(today);
+  const f = new File([exportBackup(state)], name, { type: 'application/json' });
+  if (navigator.canShare?.({ files: [f] })) {
+    await navigator.share({ files: [f], title: 'Copia de Mis Gastos' }); // Android: WhatsApp, Drive…
+    return;
+  }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(f);
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+}
+
+function lastBackupText(iso, now) {
+  if (!iso) return 'nunca';
+  const days = Math.floor((now.getTime() - new Date(iso).getTime()) / 86400000);
+  if (days <= 0) return 'hoy';
+  if (days === 1) return 'ayer';
+  return `hace ${days} días`;
+}
+
+export function render(container, ctx) {
+  const state = ctx.getState();
+  container.innerHTML = `
+    <div class="head"><h1>Copia de seguridad</h1><p class="hint">Para no perder tus gastos si cambiás o se rompe el celular.</p></div>
+    <div class="card save-card">
+      <p class="body last-backup"><b>Última copia:</b> ${lastBackupText(state.lastBackupAt, new Date())}</p>
+      <button class="big export">Guardar una copia</button>
+      <p class="export-error error-text"></p>
+    </div>
+    <div class="card restore-card"><p class="body">Si ya tenés una copia guardada, la podés recuperar acá.</p></div>
+    <p class="note-text">La copia se manda por WhatsApp o se guarda en Google Drive. La app te avisa una vez al mes.</p>`;
+  const btn = container.querySelector('.export');
+  btn.addEventListener('click', async () => {
+    const err = container.querySelector('.export-error');
+    err.textContent = '';
+    btn.disabled = true;
+    try {
+      await exportFile(ctx.getState(), ctx.today());
+      ctx.update((s) => ({ ...s, lastBackupAt: new Date().toISOString() }));
+    } catch (e) {
+      btn.disabled = false;
+      if (e?.name !== 'AbortError') err.textContent = 'No se pudo guardar la copia. Probá de nuevo.';
+    }
+  });
+  container.querySelector('.restore-card').appendChild(restoreControls(
+    () => ctx.getState().expenses.length,
+    (restored) => {
+      ctx.update(() => restored, { rerender: false });
+      ctx.navigate('home');
+      ctx.toast('Copia recuperada');
+    },
+  ));
 }
